@@ -9,6 +9,7 @@ const openZipAsync: (path: string, options: Options) => Promise<ZipFile> = promi
 
 export async function extractZip(filePath: string, outputDir: string): Promise<void> {
   const zipFile = await openZipAsync(filePath, { lazyEntries: true })
+  const resolvedOutputDir = path.resolve(outputDir) + path.sep
 
   return new Promise((resolve, reject) => {
     zipFile.readEntry()
@@ -17,6 +18,13 @@ export async function extractZip(filePath: string, outputDir: string): Promise<v
       try {
         // make directory destination
         const fullPath = path.join(outputDir, entry.fileName)
+        const resolvedFullPath = path.resolve(fullPath)
+
+        // Prevent Zip Slip: ensure extracted path stays within output directory
+        if (!resolvedFullPath.startsWith(resolvedOutputDir)) {
+          throw new Error(`Zip entry "${entry.fileName}" would escape the output directory`)
+        }
+
         if (entry.fileName.endsWith('/')) {
           await makeDir(fullPath, true)
           zipFile.readEntry()
